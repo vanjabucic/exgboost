@@ -17,12 +17,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - otp: '26.2'
-            elixir: '1.17.3'
-          - otp: '28.3'
-            elixir: '1.19.5'
-          - otp: '29.0.2'
-            elixir: '1.20.2'
+          - otp: '29.1'
+            elixir: '1.20.5'
     env:
       MIX_ENV: test
       EXGBOOST_BUILD: 'true'
