@@ -31,7 +31,7 @@ defmodule EXGBoost.MixProject do
       version: @version,
       make_precompiler: {:nif, EXGBoost.Precompiler},
       make_precompiler_url:
-        "https://github.com/acalejos/exgboost/releases/download/v#{@version}/@{artefact_filename}",
+        "https://github.com/vanjabucic/exgboost/releases/download/v#{@version}/@{artefact_filename}",
       make_precompiler_priv_paths: ["libexgboost.*", "lib", "licenses"],
       # OTP 26's NIF ABI loads on later OTP releases; build once per native target.
       make_precompiler_nif_versions: [versions: ["2.17"]],
@@ -54,8 +54,8 @@ defmodule EXGBoost.MixProject do
       compilers: [:elixir_make] ++ Mix.compilers(),
       deps: deps(),
       name: "EXGBoost",
-      source_url: "https://github.com/acalejos/exgboost",
-      homepage_url: "https://github.com/acalejos/exgboost",
+      source_url: "https://github.com/vanjabucic/exgboost",
+      homepage_url: "https://github.com/vanjabucic/exgboost",
       docs: docs(),
       package: package(),
       test_coverage: [tool: ExCoveralls],
@@ -108,7 +108,7 @@ defmodule EXGBoost.MixProject do
     [
       maintainers: ["Andres Alejos"],
       licenses: ["Apache-2.0"],
-      links: %{"GitHub" => "https://github.com/acalejos/exgboost"},
+      links: %{"GitHub" => "https://github.com/vanjabucic/exgboost"},
       files: [
         "lib",
         "mix.exs",
