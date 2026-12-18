@@ -35,7 +35,7 @@ def check_tag(tag, root=Path(".")):
 
 
 def archives(value):
-    return [f"exgboost-nif-2.17-{target}-{value}.tar.gz" for target in TARGETS]
+    return [f"exgboost-nif-2.18-{target}-{value}.tar.gz" for target in TARGETS]
 
 
 def base_url(value):

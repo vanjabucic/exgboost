@@ -1,7 +1,7 @@
 [dir] = System.argv()
 [_, version] = Regex.run(~r/@version "([^"]+)"/, File.read!("mix.exs"))
 targets = ~w(x86_64-linux-gnu aarch64-linux-gnu)
-expected = Enum.map(targets, &"exgboost-nif-2.17-#{&1}-#{version}.tar.gz") |> Enum.sort()
+expected = Enum.map(targets, &"exgboost-nif-2.18-#{&1}-#{version}.tar.gz") |> Enum.sort()
 actual = Path.wildcard(Path.join(dir, "*.tar.gz")) |> Enum.map(&Path.basename/1) |> Enum.sort()
 
 if actual != expected do
