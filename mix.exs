@@ -33,8 +33,8 @@ defmodule EXGBoost.MixProject do
       make_precompiler_url:
         "https://github.com/vanjabucic/exgboost/releases/download/v#{@version}/@{artefact_filename}",
       make_precompiler_priv_paths: ["libexgboost.*", "lib", "licenses"],
-      # OTP 26's NIF ABI loads on later OTP releases; build once per native target.
-      make_precompiler_nif_versions: [versions: ["2.17"]],
+      # OTP 29's NIF ABI loads on later OTP releases; build once per native target.
+      make_precompiler_nif_versions: [versions: ["2.18"]],
       cc_precompiler: [
         only_listed_targets: true,
         compilers: %{
