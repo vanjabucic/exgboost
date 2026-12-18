@@ -7,7 +7,7 @@ import subprocess
 import tarfile
 from pathlib import Path, PurePosixPath
 
-REPOSITORY = "acalejos_not/exgboost_not"
+REPOSITORY = "vanjabucic/exgboost"
 TARGETS = ("aarch64-linux-gnu", "x86_64-linux-gnu")
 PACKAGE_FILES = ("mix.exs", "Makefile", "README.md", "CHANGELOG.md", "RELEASING.md", "LICENSE", ".formatter.exs")
 SEMVER = r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?"
