@@ -1,4 +1,5 @@
 """Shared validation for the CI bundle and Hex publisher (no third-party dependencies)."""
+
 import hashlib
 import io
 import json
@@ -9,7 +10,15 @@ from pathlib import Path, PurePosixPath
 
 REPOSITORY = "vanjabucic/exgboost"
 TARGETS = ("aarch64-linux-gnu", "x86_64-linux-gnu")
-PACKAGE_FILES = ("mix.exs", "Makefile", "README.md", "CHANGELOG.md", "RELEASING.md", "LICENSE", ".formatter.exs")
+PACKAGE_FILES = (
+    "mix.exs",
+    "Makefile",
+    "README.md",
+    "CHANGELOG.md",
+    "RELEASING.md",
+    "LICENSE",
+    ".formatter.exs",
+)
 SEMVER = r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?"
 
 
@@ -56,7 +65,10 @@ def hex_files(path, value):
             raise ValueError("Unsupported Hex tarball format")
         metadata = outer.extractfile("metadata.config").read().decode()
         for key, expected in (("name", "exgboost"), ("version", value)):
-            if not re.search(r'\{<<"' + key + r'">>,\s*<<"' + re.escape(expected) + r'">>\}', metadata):
+            if not re.search(
+                r'\{<<"' + key + r'">>,\s*<<"' + re.escape(expected) + r'">>\}',
+                metadata,
+            ):
                 raise ValueError(f"Hex metadata {key} does not match {expected}")
         contents = outer.extractfile("contents.tar.gz").read()
     with tarfile.open(fileobj=io.BytesIO(contents), mode="r:gz") as inner:
@@ -66,8 +78,11 @@ def hex_files(path, value):
 def expected_sources(root):
     paths = [root / name for name in PACKAGE_FILES]
     for directory in ("lib", "c", "scripts"):
-        paths.extend(p for p in (root / directory).rglob("*")
-                     if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc")
+        paths.extend(
+            p
+            for p in (root / directory).rglob("*")
+            if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"
+        )
     return {p.relative_to(root).as_posix(): p.read_bytes() for p in paths}
 
 
@@ -75,7 +90,9 @@ def native_checksums(directory, value):
     expected = archives(value)
     actual = sorted(p.name for p in directory.glob("exgboost-nif-*.tar.gz"))
     if actual != expected:
-        raise ValueError(f"Native archive targets do not match: expected {expected}, got {actual}")
+        raise ValueError(
+            f"Native archive targets do not match: expected {expected}, got {actual}"
+        )
     manifest = (directory / "checksum.exs").read_text()
     pair = r'"([^"\n]+)"\s*=>\s*"sha256:([a-f0-9]{64})"\s*,\s*'
     if not re.fullmatch(r"\s*%\{\s*(?:" + pair + r")*\}\s*", manifest):
@@ -83,11 +100,15 @@ def native_checksums(directory, value):
     pairs = re.findall(pair, manifest)
     hashes = dict(pairs)
     if len(pairs) != len(hashes) or sorted(hashes) != expected:
-        raise ValueError("Checksum manifest must contain exactly the four native targets")
+        raise ValueError(
+            "Checksum manifest must contain exactly the four native targets"
+        )
     for name, expected_hash in hashes.items():
         if digest(directory / name) != expected_hash:
             raise ValueError(f"Native archive checksum mismatch: {name}")
-        if (directory / (name + ".sha256")).read_text().strip() != f"{expected_hash}  {name}":
+        if (
+            directory / (name + ".sha256")
+        ).read_text().strip() != f"{expected_hash}  {name}":
             raise ValueError(f"Native archive sidecar mismatch: {name}")
     return hashes
 
@@ -97,9 +118,20 @@ def verify_bundle(directory, root=Path("."), source_commit=None):
     value = version(root)
     hashes = native_checksums(directory, value)
     info = json.loads((directory / "release.json").read_text())
-    source_commit = source_commit or subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
-    expected_info = {"package": "exgboost", "version": value, "tag": "v" + value,
-                     "source_commit": source_commit, "archive_base_url": base_url(value), "native_sha256": hashes}
+    source_commit = (
+        source_commit
+        or subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=root, text=True
+        ).strip()
+    )
+    expected_info = {
+        "package": "exgboost",
+        "version": value,
+        "tag": "v" + value,
+        "source_commit": source_commit,
+        "archive_base_url": base_url(value),
+        "native_sha256": hashes,
+    }
     for key, expected in expected_info.items():
         if info.get(key) != expected:
             raise ValueError(f"Release provenance mismatch: {key}")
@@ -108,11 +140,19 @@ def verify_bundle(directory, root=Path("."), source_commit=None):
     expected = expected_sources(root)
     expected["checksum.exs"] = (directory / "checksum.exs").read_bytes()
     if files != expected:
-        changed = sorted(name for name in set(files) | set(expected) if files.get(name) != expected.get(name))
-        raise ValueError(f"Hex package differs from the tagged source/manifest: {changed}")
-    template = f'https://github.com/{REPOSITORY}/releases/download/v#{{@version}}/@{{artefact_filename}}'
+        changed = sorted(
+            name
+            for name in set(files) | set(expected)
+            if files.get(name) != expected.get(name)
+        )
+        raise ValueError(
+            f"Hex package differs from the tagged source/manifest: {changed}"
+        )
+
+    template = f"https://github.com/{REPOSITORY}/releases/download/v#{{@version}}/@{{artefact_filename}}"
     if template.encode() not in files["mix.exs"]:
         raise ValueError("Hex package does not reference the matching GitHub release")
+
     docs = directory / f"exgboost-{value}-docs.tar.gz"
     with tarfile.open(docs, "r:gz") as archive:
         if "index.html" not in tar_files(archive):
@@ -123,8 +163,11 @@ def verify_bundle(directory, root=Path("."), source_commit=None):
         if not match or match[2] in sums:
             raise ValueError("Invalid SHA256SUMS")
         sums[match[2]] = match[1]
-    payloads = set(hashes) | {name + ".sha256" for name in hashes} | {
-        package.name, docs.name, "checksum.exs", "release.json"}
+    payloads = (
+        set(hashes)
+        | {name + ".sha256" for name in hashes}
+        | {package.name, docs.name, "checksum.exs", "release.json"}
+    )
     if set(sums) != payloads:
         raise ValueError("SHA256SUMS does not contain every release payload")
     for name, expected_hash in sums.items():

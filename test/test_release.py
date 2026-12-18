@@ -1,4 +1,5 @@
 """Release integrity and failure/retry tests; no live publishing or credentials."""
+
 import hashlib
 import io
 import json
@@ -31,14 +32,18 @@ class ReleaseTest(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         stage = Path(self.temporary.name)
-        self.root, self.release, self.docs = stage / "source", stage / "release", stage / "doc"
+        self.root, self.release, self.docs = (
+            stage / "source",
+            stage / "release",
+            stage / "doc",
+        )
         for path in (self.root, self.release, self.docs):
             path.mkdir()
         for name in PACKAGE_FILES:
             (self.root / name).write_text(name)
-        (self.root / "mix.exs").write_text('''@version "0.6.0"
-"https://github.com/acalejos/exgboost/releases/download/v#{@version}/@{artefact_filename}"
-''')
+        (self.root / "mix.exs").write_text("""@version "0.6.0"
+"https://github.com/vanjabucic/exgboost/releases/download/v#{@version}/@{artefact_filename}"
+""")
         for directory in ("c", "lib", "scripts"):
             (self.root / directory).mkdir()
             (self.root / directory / "fixture").write_text(directory)
@@ -61,8 +66,14 @@ class ReleaseTest(unittest.TestCase):
         if modify:
             modify(files)
         metadata = b'{<<"name">>,<<"exgboost">>}.\n{<<"version">>,<<"0.6.0">>}.\n'
-        package = tar_bytes({"VERSION": b"3", "CHECKSUM": b"fixture", "metadata.config": metadata,
-                             "contents.tar.gz": tar_bytes(files, compressed=True)})
+        package = tar_bytes(
+            {
+                "VERSION": b"3",
+                "CHECKSUM": b"fixture",
+                "metadata.config": metadata,
+                "contents.tar.gz": tar_bytes(files, compressed=True),
+            }
+        )
         (self.release / "exgboost-0.6.0.tar").write_bytes(package)
 
     def verify(self, sha=None):
@@ -100,34 +111,51 @@ class ReleaseTest(unittest.TestCase):
     def test_wrong_release_url_is_rejected(self):
         info = self.release / "release.json"
         data = json.loads(info.read_text())
-        data["archive_base_url"] = "https://github.com/another/fork/releases/download/v0.6.0/"
+        data["archive_base_url"] = (
+            "https://github.com/another/fork/releases/download/v0.6.0/"
+        )
         info.write_text(json.dumps(data))
         with self.assertRaisesRegex(ValueError, "archive_base_url"):
             self.verify()
 
     def test_hex_package_cannot_drop_the_checksum_manifest(self):
         self.write_package(lambda files: files.pop("checksum.exs"))
-        with self.assertRaisesRegex(ValueError, "differs from the tagged source/manifest"):
+        with self.assertRaisesRegex(
+            ValueError, "differs from the tagged source/manifest"
+        ):
             self.verify()
 
     def test_hex_package_cannot_ship_other_source_files(self):
         self.write_package(lambda files: files.update({"README.md": b"stale release"}))
-        with self.assertRaisesRegex(ValueError, "differs from the tagged source/manifest"):
+        with self.assertRaisesRegex(
+            ValueError, "differs from the tagged source/manifest"
+        ):
             self.verify()
 
     def test_docs_must_include_an_index(self):
-        (self.release / "exgboost-0.6.0-docs.tar.gz").write_bytes(tar_bytes({"empty.html": b"no index"}, True))
+        (self.release / "exgboost-0.6.0-docs.tar.gz").write_bytes(
+            tar_bytes({"empty.html": b"no index"}, True)
+        )
         with self.assertRaisesRegex(ValueError, "no index.html"):
             self.verify()
 
     def test_all_payloads_must_be_in_sha256sums(self):
         path = self.release / "SHA256SUMS"
-        path.write_text("".join(line for line in path.read_text().splitlines(keepends=True) if "-docs.tar.gz" not in line))
+        path.write_text(
+            "".join(
+                line
+                for line in path.read_text().splitlines(keepends=True)
+                if "-docs.tar.gz" not in line
+            )
+        )
         with self.assertRaisesRegex(ValueError, "every release payload"):
             self.verify()
 
     def test_dry_run_does_not_create_a_publishing_client(self):
-        with patch("publish_hex.verify_bundle", return_value=self.verify()), patch("publish_hex.HexClient") as client:
+        with (
+            patch("publish_hex.verify_bundle", return_value=self.verify()),
+            patch("publish_hex.HexClient") as client,
+        ):
             run(self.release)
             client.assert_not_called()
 
@@ -137,14 +165,23 @@ class ReleaseTest(unittest.TestCase):
         def response(request, timeout):
             seen.append(request)
             if request.data is None:
-                raise urllib.error.HTTPError(request.full_url, 404, "not found", {}, io.BytesIO(b""))
+                raise urllib.error.HTTPError(
+                    request.full_url, 404, "not found", {}, io.BytesIO(b"")
+                )
             return io.BytesIO(b"{}")
 
         with patch("urllib.request.urlopen", side_effect=response):
             HexClient("test-key").publish(self.release, "0.6.0")
-        self.assertEqual(seen[1].full_url, "https://hex.pm/api/packages/exgboost/releases?replace=false")
-        self.assertEqual(seen[1].data, (self.release / "exgboost-0.6.0.tar").read_bytes())
-        self.assertEqual(seen[2].data, (self.release / "exgboost-0.6.0-docs.tar.gz").read_bytes())
+        self.assertEqual(
+            seen[1].full_url,
+            "https://hex.pm/api/packages/exgboost/releases?replace=false",
+        )
+        self.assertEqual(
+            seen[1].data, (self.release / "exgboost-0.6.0.tar").read_bytes()
+        )
+        self.assertEqual(
+            seen[2].data, (self.release / "exgboost-0.6.0-docs.tar.gz").read_bytes()
+        )
         self.assertEqual(seen[1].get_header("Authorization"), "test-key")
 
     def test_retry_after_docs_failure_skips_identical_package(self):
@@ -164,13 +201,18 @@ class ReleaseTest(unittest.TestCase):
         self.assertTrue(posts[0].full_url.endswith("/0.6.0/docs"))
 
     def test_retry_refuses_to_overwrite_a_different_hex_release(self):
-        with patch("urllib.request.urlopen", side_effect=[io.BytesIO(b"{}"), io.BytesIO(b"another package")]) as request:
+        with patch(
+            "urllib.request.urlopen",
+            side_effect=[io.BytesIO(b"{}"), io.BytesIO(b"another package")],
+        ) as request:
             with self.assertRaisesRegex(ValueError, "already contains a different"):
                 HexClient("test-key").publish(self.release, "0.6.0")
             self.assertEqual(request.call_count, 2)
 
     def test_api_errors_redact_the_key(self):
-        error = urllib.error.HTTPError("https://hex.pm/api", 403, "forbidden", {}, io.BytesIO(b"rejected test-key"))
+        error = urllib.error.HTTPError(
+            "https://hex.pm/api", 403, "forbidden", {}, io.BytesIO(b"rejected test-key")
+        )
         with patch("urllib.request.urlopen", side_effect=error):
             with self.assertRaisesRegex(ValueError, r"\[REDACTED\]") as raised:
                 HexClient("test-key").request("/publish", b"package")
